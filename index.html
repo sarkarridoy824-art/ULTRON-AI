@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ultron AI - Tactical Crimson HUD</title>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #040101;
+            --neon-red: #ff1e2d;
+            --neon-orange: #ff5a00;
+            --neon-gold: #ffaa00;
+            --neon-blue: #00f0ff;
+            --neon-green: #00ff88;
+            --glass-bg: rgba(12, 4, 4, 0.92);
+            --border-glow: rgba(255, 30, 45, 0.38);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Hind Siliguri', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            height: 100dvh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* হেক্সাগন গ্রিড ব্যাকগ্রাউন্ড এবং নিয়ন কোড রেইন */
+        #codeCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            filter: blur(2.5px);
+            opacity: 0.45;
+            pointer-events: none;
+        }
+
+        .hexagon-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            opacity: 0.12;
+            background-image: 
+                radial-gradient(var(--neon-red) 1px, transparent 1px),
+                linear-gradient(to right, rgba(255, 30, 45, 0.1) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 30, 45, 0.1) 1px, transparent 1px);
+            background-size: 20px 20px, 30px 30px, 30px 30px;
+            pointer-events: none;
+        }
+
+        .app-frame {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 430px;
+            height: 100dvh;
+            max-height: 820px;
+            background: var(--glass-bg);
+            border: 1.5px solid var(--border-glow);
+            border-radius: 26px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 0 45px rgba(255, 30, 45, 0.22), inset 0 0 20px rgba(255, 30, 45, 0.1);
+            backdrop-filter: blur(14px);
+        }
+
+        @media (max-width: 450px) {
+            .app-frame {
+                border-radius: 0;
+                border: none;
+                max-height: 100dvh;
+            }
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 10px;
+            border-bottom: 1.5px solid rgba(255, 30, 45, 0.28);
+            flex-shrink: 0;
+        }
+
+        .brand h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 18px;
+            font-weight: 900;
+            letter-spacing: 1.8px;
+            background: linear-gradient(90deg, var(--neon-red), var(--neon-orange));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 10px rgba(255, 30, 45, 0.4);
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sound-btn {
+            background: rgba(255, 30, 45, 0.15);
+            border: 1px solid var(--border-glow);
+            color: var(--neon-orange);
+            border-radius: 12px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .sound-btn:active {
+            transform: scale(0.92);
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(255, 30, 45, 0.12);
+            border: 1px solid var(--border-glow);
+            padding: 4px 10px;
+            border-radius: 16px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            color: var(--neon-orange);
+            box-shadow: 0 0 8px rgba(255, 30, 45, 0.2);
+        }
+
+        .dot {
+            width: 7px;
+            height: 7px;
+            background: var(--neon-red);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--neon-red);
+            animation: blink 1.5s infinite;
+        }
+
+        /* ঘূর্ণনশীল সাই-ফাই AI কোর */
+        .character-stage {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 185px;
+            flex-shrink: 0;
+        }
+
+        .hud-scan-line {
+            position: absolute;
+            width: 220px;
+            height: 220px;
+            border-radius: 50%;
+            background: repeating-conic-gradient(
+                from 0deg,
+                rgba(255, 30, 45, 0.24) 0deg 8deg,
+                transparent 8deg 24deg,
+                rgba(255, 90, 0, 0.24) 24deg 32deg,
+                transparent 32deg 54deg
+            );
+            -webkit-mask-image: radial-gradient(circle, transparent 48%, black 58%, transparent 74%);
+            mask-image: radial-gradient(circle, transparent 48%, black 58%, transparent 74%);
+            animation: spinSlow 12s linear infinite;
+            pointer-events: none;
+        }
+
+        .avatar-ring {
+            position: absolute;
+            width: 176px;
+            height: 176px;
+            border-radius: 50%;
+            border: 2px dashed rgba(255, 30, 45, 0.65);
+            animation: spinReverse 16s linear infinite;
+            pointer-events: none;
+        }
+
+        .core-orbit {
+            position: relative;
+            width: 148px;
+            height: 148px;
+            border-radius: 50%;
+            border: 3px solid var(--neon-orange);
+            box-shadow: 0 0 32px rgba(255, 90, 0, 0.55), inset 0 0 20px rgba(255, 30, 45, 0.45);
+            z-index: 2;
+            background: radial-gradient(circle, #0e0505 0%, #030101 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* গোলকের ভেতর থেকে বাইরে ছুটে চলা আলোর কণা */
+        .core-orbit::after {
+            content: '';
+            position: absolute;
+            inset: -40%;
+            background: conic-gradient(
+                transparent 0deg,
+                var(--neon-red) 15deg,
+                transparent 45deg,
+                var(--neon-orange) 120deg,
+                transparent 160deg,
+                var(--neon-red) 220deg,
+                transparent 250deg,
+                var(--neon-orange) 300deg,
+                transparent 360deg
+            );
+            animation: spinFast 5s linear infinite;
+            opacity: 0.65;
+            filter: blur(5px);
+        }
+
+        .core-orbit::before {
+            content: '';
+            position: absolute;
+            inset: 6px;
+            border-radius: 50%;
+            background: var(--bg-dark);
+            z-index: 1;
+        }
+
+        .hologram-nucleus {
+            position: relative;
+            width: 74px;
+            height: 74px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #ffffff 0%, var(--neon-red) 40%, var(--neon-orange) 85%, transparent 100%);
+            box-shadow: 0 0 28px var(--neon-red);
+            z-index: 3;
+            animation: pulseCore 1.3s infinite alternate;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            color: #ffffff;
+            text-shadow: 0 0 5px #000;
+        }
+
+        .character-stage.listening .core-orbit {
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 35px rgba(0, 240, 255, 0.85);
+            transform: scale(1.03);
+        }
+        .character-stage.listening .hologram-nucleus {
+            background: radial-gradient(circle, #ffffff 0%, var(--neon-blue) 45%, var(--neon-red) 90%, transparent 100%);
+            box-shadow: 0 0 24px var(--neon-blue);
+        }
+
+        .character-stage.speaking .hud-scan-line {
+            animation: spinFast 3s linear infinite;
+        }
+        .character-stage.speaking .core-orbit {
+            border-color: var(--neon-green);
+            box-shadow: 0 0 45px rgba(0, 255, 136, 0.82);
+            animation: talkScale 0.45s infinite alternate;
+        }
+        .character-stage.speaking .hologram-nucleus {
+            background: radial-gradient(circle, #ffffff 0%, var(--neon-green) 45%, var(--neon-orange) 90%, transparent 100%);
+            box-shadow: 0 0 30px var(--neon-green);
+        }
+
+        /* চ্যাট হিস্ট্রি বক্স */
+        .chat-history {
+            flex: 1;
+            min-height: 90px;
+            background: rgba(12, 4, 4, 0.88);
+            border: 1px solid rgba(255, 30, 45, 0.28);
+            border-radius: 16px;
+            padding: 12px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .msg-bubble {
+            padding: 8px 12px;
+            border-radius: 12px;
+            font-size: 13.5px;
+            line-height: 1.45;
+            max-width: 88%;
+            word-break: break-word;
+        }
+
+        .msg-user {
+            align-self: flex-end;
+            background: rgba(255, 90, 0, 0.16);
+            border: 1px solid rgba(255, 90, 0, 0.38);
+            color: #ffecd6;
+            border-bottom-right-radius: 3px;
+        }
+
+        .msg-user b {
+            color: var(--neon-orange);
+            font-size: 11px;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .msg-ai {
+            align-self: flex-start;
+            background: rgba(255, 30, 45, 0.12);
+            border: 1px solid rgba(255, 30, 45, 0.32);
+            color: #ffeded;
+            border-bottom-left-radius: 3px;
+        }
+
+        .msg-ai b {
+            color: var(--neon-gold);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10.5px;
+            display: block;
+            margin-bottom: 2px;
+            letter-spacing: 0.8px;
+        }
+
+        .msg-warn {
+            align-self: center;
+            background: rgba(255, 90, 0, 0.12);
+            border: 1px solid rgba(255, 90, 0, 0.42);
+            color: #ffd0a3;
+            font-size: 12px;
+            text-align: center;
+            max-width: 96%;
+        }
+
+        /* ভয়েস ও লাইভ বাটন */
+        .controls-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .voice-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 28px;
+        }
+
+        .btn-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn-label {
+            font-size: 10.5px;
+            color: rgba(255, 255, 255, 0.62);
+            font-weight: 500;
+        }
+
+        .control-btn {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.2s ease, box-shadow 0.25s ease, background 0.25s ease;
+        }
+
+        .control-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* বামের সাধারণ মাইক্রোফোন বাটন (সাদা) */
+        .mic-btn {
+            border: 2px solid #ffffff;
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.25);
+        }
+
+        .mic-btn.listening {
+            border-color: var(--neon-red);
+            background: var(--neon-red);
+            box-shadow: 0 0 24px var(--neon-red);
+        }
+
+        .mic-btn svg {
+            width: 25px;
+            height: 25px;
+            fill: currentColor;
+            pointer-events: none;
+        }
+
+        /* ডানের নীল লাইভ টেলিং বাটন (নীল) */
+        .live-btn {
+            border: 2px solid var(--neon-blue);
+            background: rgba(0, 150, 255, 0.22);
+            color: var(--neon-blue);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.52);
+        }
+
+        .live-btn.active {
+            border-color: var(--neon-green);
+            background: var(--neon-green);
+            color: #040101;
+            box-shadow: 0 0 28px var(--neon-green);
+            animation: livePulse 1.2s infinite;
+        }
+
+        .live-btn svg {
+            width: 27px;
+            height: 27px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2.4;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            pointer-events: none;
+        }
+
+        /* ইনপুট বক্স */
+        .input-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.85);
+            border: 1.5px solid var(--border-glow);
+            border-radius: 24px;
+            padding: 5px 6px 5px 14px;
+            box-shadow: inset 0 0 10px rgba(255, 30, 45, 0.15);
+        }
+
+        .input-row input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #ffffff;
+            font-size: 14.5px;
+            min-width: 0;
+        }
+
+        .input-row input::placeholder {
+            color: rgba(255, 255, 255, 0.42);
+        }
+
+        .send-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, var(--neon-red), var(--neon-orange));
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            box-shadow: 0 0 12px rgba(255, 30, 45, 0.45);
+        }
+
+        .send-btn:active {
+            transform: scale(0.92);
+        }
+
+        .send-btn svg {
+            width: 17px;
+            height: 17px;
+            fill: currentColor;
+            margin-left: 2px;
+            pointer-events: none;
+        }
+
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        @keyframes spinSlow { 100% { transform: rotate(360deg); } }
+        @keyframes spinReverse { 100% { transform: rotate(-360deg); } }
+        @keyframes spinFast { 100% { transform: rotate(360deg); } }
+        
+        @keyframes pulseCore {
+            0% { transform: scale(0.95); opacity: 0.75; }
+            100% { transform: scale(1.08); opacity: 1; }
+        }
+
+        @keyframes talkScale {
+            0% { transform: scale(0.98); }
+            100% { transform: scale(1.06); }
+        }
+
+        @keyframes livePulse {
+            0% { box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.7); }
+            70% { box-shadow: 0 0 0 12px rgba(0, 255, 136, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 255, 136, 0); }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="codeCanvas"></canvas>
+<div class="hexagon-overlay"></div>
+
+<div class="app-frame">
+    <header>
+        <div class="brand">
+            <h1>ULTRON AI</h1>
+        </div>
+        <div class="header-right">
+            <button type="button" class="sound-btn" id="soundToggle" onclick="toggleSound()">🔊 ON</button>
+            <div class="status-badge">
+                <div class="dot"></div>
+                <span id="statusText">READY</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="character-stage" id="characterStage">
+        <div class="hud-scan-line"></div>
+        <div class="avatar-ring"></div>
+        <div class="core-orbit">
+            <div class="hologram-nucleus">AI</div>
+        </div>
+    </div>
+
+    <div class="chat-history" id="chatHistory">
+        <div class="msg-bubble msg-ai">
+            <b>ULTRON AI</b>
+            হ্যালো! আমি আলট্রন। নিচে লিখে বার্তা পাঠান অথবা নিচের বোতাম ব্যবহার করে ভয়েসে কথা বলুন।
+        </div>
+    </div>
+
+    <div class="controls-wrapper">
+        <div class="voice-row">
+            <div class="btn-wrap">
+                <button type="button" class="control-btn mic-btn" id="micBtn" onclick="toggleWakeMode()" title="ভয়েস মোড">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+                        <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+                    </svg>
+                </button>
+                <span class="btn-label">Wake Mic</span>
+            </div>
+
+            <div class="btn-wrap">
+                <button type="button" class="control-btn live-btn" id="liveBtn" onclick="toggleLiveTalk()" title="সরাসরি কথা বলুন">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M3 12h3l2-5 3 10 2-6 2 1h6"/>
+                    </svg>
+                </button>
+                <span class="btn-label">Live Talk</span>
+            </div>
+        </div>
+
+        <div class="input-row">
+            <input type="text" id="textInput" placeholder="এখানে মেসেজ লিখুন..." onkeydown="if(event.key==='Enter'){event.preventDefault(); handleSend();}">
+            <button type="button" class="send-btn" onclick="handleSend()" title="পাঠান">
+                <svg viewBox="0 0 24 24">
+                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ১. ব্যাকগ্রাউন্ড ম্যাট্রিক্স অ্যানিমেশন
+    const canvas = document.getElementById('codeCanvas');
+    const ctx = canvas.getContext('2d');
+    let drops = [];
+    const fontSize = 14;
+    const codeChars = "01아이ウエオカキクケコ{}[]<>/=+-*#%&@ULTRON";
+
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const cols = Math.floor(canvas.width / fontSize);
+        drops = Array(cols).fill(1);
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    setInterval(() => {
+        ctx.fillStyle = "rgba(4, 1, 1, 0.08)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.font = fontSize + "px monospace";
+        for (let i = 0; i < drops.length; i++) {
+            const ch = codeChars[Math.floor(Math.random() * codeChars.length)];
+            ctx.fillStyle = Math.random() > 0.85 ? "#ffaa00" : "#ff1e2d";
+            ctx.fillText(ch, i * fontSize, drops[i] * fontSize);
+            if (drops[i] * fontSize > canvas.height && Math.random() > 0.97) drops[i] = 0;
+            drops[i]++;
+        }
+    }, 50);
+
+    // ২. স্টেট ও এলিমেন্টস
+    const characterStage = document.getElementById('characterStage');
+    const chatHistory = document.getElementById('chatHistory');
+    const textInput = document.getElementById('textInput');
+    const liveBtn = document.getElementById('liveBtn');
+    const micBtn = document.getElementById('micBtn');
+    const statusText = document.getElementById('statusText');
+    const soundToggle = document.getElementById('soundToggle');
+
+    let recognition = null;
+    let isLiveActive = false;
+    let isWakeActive = false;
+    let isSpeaking = false;
+    let soundEnabled = true;
+    let voices = [];
+    let fallbackIndex = 0;
+
+    const isSecureContextOk = (
+        location.protocol === 'https:' ||
+        location.hostname === 'localhost' ||
+        location.hostname === '127.0.0.1'
+    );
+
+    if (!isSecureContextOk) {
+        appendWarning("নোট: ফাইলটি লোকাল স্টোরেজ (content://) থেকে ওপেন করা হয়েছে। Chrome-এ ভয়েস চালানোর জন্য GitHub Pages (HTTPS) লিংক ব্যবহার করুন। এখন নিচে টাইপ করে কথা বলতে পারবেন।");
+    }
+
+    if ('speechSynthesis' in window) {
+        const loadVoices = () => {
+            voices = window.speechSynthesis.getVoices() || [];
+        };
+        loadVoices();
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function toggleSound() {
+        soundEnabled = !soundEnabled;
+        soundToggle.textContent = soundEnabled ? "🔊 ON" : "🔇 OFF";
+        if (!soundEnabled && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
+    }
+
+    function appendMessage(sender, text) {
+        const div = document.createElement('div');
+        div.className = sender === 'user' ? 'msg-bubble msg-user' : 'msg-bubble msg-ai';
+        const b = document.createElement('b');
+        b.textContent = sender === 'user' ? 'আপনি' : 'ULTRON AI';
+        div.appendChild(b);
+        div.appendChild(document.createTextNode(text));
+        chatHistory.appendChild(div);
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+    }
+
+    function appendWarning(text) {
+        const div = document.createElement('div');
+        div.className = 'msg-bubble msg-warn';
+        div.textContent = text;
+        chatHistory.appendChild(div);
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+    }
+
+    function setStageState(state) {
+        characterStage.classList.remove('speaking', 'listening');
+        if (state === 'speaking') {
+            characterStage.classList.add('speaking');
+            statusText.textContent = "SPEAKING";
+        } else if (state === 'listening') {
+            characterStage.classList.add('listening');
+            statusText.textContent = isLiveActive ? "LIVE TALK" : "WAKE MIC";
+        } else {
+            statusText.textContent = "READY";
+        }
+    }
+
+    function stopRecognitionSafely() {
+        if (recognition) {
+            try { recognition.onend = null; recognition.stop(); } catch (e) {}
+            recognition = null;
+        }
+    }
+
+    // ৩. ন্যাচারাল রিপ্লাই জেনারেটর (কথা রিপিট করবে না)
+    function buildReply(raw) {
+        const text = raw.toLowerCase().trim();
+
+        const mathMatch = text.match(/^(\d+(?:\.\d+)?)\s*([\+\-\*\/x])\s*(\d+(?:\.\d+)?)$/);
+        if (mathMatch) {
+            const a = parseFloat(mathMatch[1]);
+            const op = mathMatch[2];
+            const b = parseFloat(mathMatch[3]);
+            let ans = 0;
+            if (op === '+') ans = a + b;
+            else if (op === '-') ans = a - b;
+            else if (op === '*' || op === 'x') ans = a * b;
+            else if (op === '/') ans = b !== 0 ? +(a / b).toFixed(2) : "অসম্ভব";
+            return `এর উত্তর হলো ${ans}।`;
+        }
+
+        if (/(হ্যালো|হাই|নমস্কার|সালাম|hello|hi|hey)/.test(text)) {
+            return "হ্যালো! বলুন, আমি আপনাকে কীভাবে সাহায্য করতে পারি?";
+        }
+        if (/(কেমন আছ|কেমন আছেন|কি খবর|kemon acho|how are you)/.test(text)) {
+            return "আমি দারুণ আছি! আপনি কেমন আছেন? আজকে কী সাহায্য করতে পারি?";
+        }
+        if (/(তোমার নাম|তুমি কে|tomar nam|who are you|your name)/.test(text)) {
+            return "আমি আলট্রন এআই, আপনার ভার্চুয়াল অ্যাসিস্ট্যান্ট।";
+        }
+        if (/(সময়|কটা বাজে|time|somoy)/.test(text)) {
+            const now = new Date().toLocaleTimeString('bn-IN', { hour: '2-digit', minute: '2-digit' });
+            return `এখন সময় ${now}।`;
+        }
+        if (/(তারিখ|কত তারিখ|আজ কি বার|date|tarikh)/.test(text)) {
+            const today = new Date().toLocaleDateString('bn-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            return `আজ ${today}।`;
+        }
+        if (/(ইউটিউব|youtube)/.test(text)) {
+            setTimeout(() => window.open('https://m.youtube.com', '_blank'), 600);
+            return "ইউটিউব ওপেন করে দিচ্ছি।";
+        }
+        if (/(গুগল|google)/.test(text)) {
+            setTimeout(() => window.open('https://www.google.com', '_blank'), 600);
+            return "গুগল খুলে দিচ্ছি।";
+        }
+        if (/(ধন্যবাদ|thanks|thank you)/.test(text)) {
+            return "আপনাকেও অনেক ধন্যবাদ! আপনার সাথে কথা বলতে আমারও ভালো লাগছে।";
+        }
+        if (/(বিদায়|bye|বিদায়|গুড নাইট|good night)/.test(text)) {
+            return "ঠিক আছে, ভালো থাকবেন! আবার কথা হবে।";
+        }
+
+        const fallbackOptions = [
+            "বিষয়টি বুঝতে পারলাম! এ সম্পর্কে আরও বিস্তারিত বলবেন কি?",
+            "সুন্দর প্রশ্ন! এরপর বলুন আমি কী করতে পারি?",
+            "আমি মনোযোগ দিয়ে শুনছি। বলুন আপনার আর কোনো তথ্য প্রয়োজন কি?",
+            "আচ্ছা, খুব ভালো! আমি বিষয়টি প্রসেস করেছি। এরপর কী?"
+        ];
+        const reply = fallbackOptions[fallbackIndex % fallbackOptions.length];
+        fallbackIndex++;
+        return reply;
+    }
+
+    // ৪. ভয়েস আউটপুট
+    function speakResponse(replyText) {
+        appendMessage('ai', replyText);
+        isSpeaking = true;
+        stopRecognitionSafely();
+        setStageState('speaking');
+
+        let finished = false;
+        const done = () => {
+            if (finished) return;
+            finished = true;
+            isSpeaking = false;
+            if (isLiveActive || isWakeActive) {
+                setStageState('listening');
+                setTimeout(startListeningCycle, 350);
+            } else {
+                setStageState('ready');
+            }
+        };
+
+        if (!soundEnabled || !('speechSynthesis' in window)) {
+            setTimeout(done, 1200);
+            return;
+        }
+
+        try {
+            window.speechSynthesis.cancel();
+            setTimeout(() => {
+                const utter = new SpeechSynthesisUtterance(replyText);
+                const bnVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('bn'));
+                if (bnVoice) utter.voice = bnVoice;
+                utter.lang = bnVoice ? bnVoice.lang : 'bn-IN';
+                utter.rate = 1.0;
+                utter.pitch = 1.0;
+
+                utter.onend = done;
+                utter.onerror = done;
+
+                window.speechSynthesis.resume();
+                window.speechSynthesis.speak(utter);
+
+                const safeMs = Math.max(2500, replyText.length * 100);
+                setTimeout(done, safeMs);
+            }, 120);
+        } catch (err) {
+            setTimeout(done, 1500);
+        }
+    }
+
+    function processUserMessage(text) {
+        const clean = text.trim();
+        if (!clean) return;
+        appendMessage('user', clean);
+        const reply = buildReply(clean);
+        speakResponse(reply);
+    }
+
+    function handleSend() {
+        const msg = textInput.value.trim();
+        if (!msg) return;
+        textInput.value = '';
+        processUserMessage(msg);
+    }
+
+    // ৫. ভয়েস রিকগনিশন লুপ
+    function checkSpeechSupport() {
+        if (!isSecureContextOk) {
+            appendWarning("মাইক্রোফোন চালু হবে না কারণ ফাইলটি লোকাল স্টোরেজ (content://) থেকে খোলা হয়েছে। এটি GitHub Pages-এ আপলোড করে HTTPS লিংকে ওপেন করুন।");
+            return null;
+        }
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+            appendWarning("আপনার ব্রাউজারে ভয়েস সাপোর্ট নেই। অনুগ্রহ করে Google Chrome ব্যবহার করুন।");
+            return null;
+        }
+        return SR;
+    }
+
+    function startListeningCycle() {
+        if (isSpeaking || (!isLiveActive && !isWakeActive)) return;
+
+        const SR = checkSpeechSupport();
+        if (!SR) {
+            turnOffAllVoiceModes();
+            return;
+        }
+
+        stopRecognitionSafely();
+        recognition = new SR();
+        recognition.lang = 'bn-IN';
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        setStageState('listening');
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript.trim();
+            if (!transcript) return;
+
+            if (isWakeActive) {
+                const lower = transcript.toLowerCase();
+                const woke = /(হাই তানি|হাই তানিয়া|আলট্রন|hi tani|hey tani|ultron)/.test(lower);
+                if (woke) {
+                    const stripped = transcript.replace(/হাই তানিয়া|হাই তানি|আলট্রন|hi tani|hey tani|ultron/gi, '').trim();
+                    if (stripped) {
+                        processUserMessage(stripped);
+                    } else {
+                        appendMessage('user', transcript);
+                        speakResponse("হ্যাঁ, বলুন! আমি শুনছি।");
+                    }
+                } else {
+                    processUserMessage(transcript);
+                }
+            } else {
+                processUserMessage(transcript);
+            }
+        };
+
+        recognition.onerror = (event) => {
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                appendWarning("মাইক্রোফোন পারমিশন ব্লক করা আছে। Chrome-এর সাইট সেটিংসে গিয়ে মাইক্রোফোনটি Allow করুন।");
+                turnOffAllVoiceModes();
+            } else if (event.error === 'network') {
+                appendWarning("নেটওয়ার্ক সমস্যার কারণে ভয়েস কাজ করছে না।");
+                turnOffAllVoiceModes();
+            }
+        };
+
+        recognition.onend = () => {
+            if (!isSpeaking && (isLiveActive || isWakeActive)) {
+                setTimeout(startListeningCycle, 400);
+            }
+        };
+
+        try {
+            recognition.start();
+        } catch (e) {}
+    }
+
+    function turnOffAllVoiceModes() {
+        isLiveActive = false;
+        isWakeActive = false;
+        liveBtn.classList.remove('active');
+        micBtn.classList.remove('listening');
+        stopRecognitionSafely();
+        if (!isSpeaking) setStageState('ready');
+    }
+
+    function toggleLiveTalk() {
+        if (isLiveActive) {
+            turnOffAllVoiceModes();
+            appendMessage('ai', "লাইভ টক বন্ধ করা হয়েছে।");
+            return;
+        }
+        if (!checkSpeechSupport()) return;
+
+        isWakeActive = false;
+        micBtn.classList.remove('listening');
+        isLiveActive = true;
+        liveBtn.classList.add('active');
+        speakResponse("লাইভ টক চালু হয়েছে। বলুন, আমি শুনছি।");
+    }
+
+    function toggleWakeMode() {
+        if (isWakeActive) {
+            turnOffAllVoiceModes();
+            return;
+        }
+        if (!checkSpeechSupport()) return;
+
+        isLiveActive = false;
+        liveBtn.classList.remove('active');
+        isWakeActive = true;
+        micBtn.classList.add('listening');
+        startListeningCycle();
+    }
+</script>
+
+</body>
+</html>
